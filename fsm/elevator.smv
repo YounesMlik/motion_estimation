@@ -1,0 +1,58 @@
+MODULE main
+
+IVAR  -- input variables
+    i_up_down : boolean;
+    i_stop    : boolean;
+    i_reset   : boolean;
+
+VAR  -- state variables
+    current_floor : 1..4;
+
+DEFINE  -- output variables
+    o_current_floor :=
+        case
+            current_floor = 1 : 0ub4_0001;
+            current_floor = 2 : 0ub4_0010;
+            current_floor = 3 : 0ub4_0011;
+            current_floor = 4 : 0ub4_0100;
+        esac;
+
+ASSIGN
+    init(current_floor) := 2;  -- initialize state
+
+    next(current_floor) :=
+        case
+            i_reset : 2;
+            i_stop  : current_floor;
+            i_up_down & current_floor < 4 : current_floor + 1;
+            !i_up_down & current_floor > 1 : current_floor - 1;
+            TRUE : current_floor;
+        esac;
+
+
+
+INVARSPEC 1 <= current_floor & current_floor <= 4;  -- current_floor is always between 1 and 4
+
+PSLSPEC
+    forall f in {1:4} :
+        AG EF (current_floor = f);  -- all floors are eventually reachable from all reachable states, the system can't get stuck.
+
+LTLSPEC G (i_reset -> X current_floor=2);  -- i_reset implies the next current_floor is 2
+
+LTLSPEC
+    G !i_reset -> (
+        current_floor = next(current_floor) |  -- elevator can either stay in place, go up 1 floor, or go down 1 floor, unless there is i_reset.
+        current_floor = next(current_floor) + 1 |  -- disallows instantaneous jumps betweens distant floors, except for i_reset.
+        current_floor = next(current_floor) - 1
+    );
+
+CTLSPEC
+    AG EX TRUE;  -- every reachable state has at least one possible next state.
+
+
+-- go
+-- pick_state -r
+-- simulate -i -a -k 10
+
+-- check_invar
+-- check_ltlspec

@@ -1,0 +1,94 @@
+
+MODULE main
+
+IVAR
+    i_hall_up   : unsigned word[4];
+    i_hall_down : unsigned word[4];
+    i_cabin     : unsigned word[4];
+
+VAR
+    current_floor : 1..4;
+    current_direction : {UP, DOWN, IDLE};
+
+    sched : scheduler(
+        current_floor,
+        current_direction,
+        i_hall_up,
+        i_hall_down,
+        i_cabin
+    );
+
+
+MODULE scheduler(
+    current_floor,
+    current_direction,
+    pending_hall_up,
+    pending_hall_down,
+    pending_cabin
+)
+
+
+DEFINE
+    pending :=
+        pending_hall_up |
+        pending_hall_down |
+        pending_cabin;
+
+        -- output
+
+    has_target := bool(pending[0:0] | pending[1:1] | pending[2:2] | pending[3:3]);
+
+    target_floor :=
+        case
+            !has_target : current_floor;
+
+            -- Moving UP
+            current_direction = UP & current_floor = 1 & bool(pending[0:0]) : 1;
+            current_direction = UP & current_floor = 1 & bool(pending[1:1]) : 2;
+            current_direction = UP & current_floor = 1 & bool(pending[2:2]) : 3;
+            current_direction = UP & current_floor = 1 & bool(pending[3:3]) : 4;
+
+            current_direction = UP & current_floor = 2 & bool(pending[1:1]) : 2;
+            current_direction = UP & current_floor = 2 & bool(pending[2:2]) : 3;
+            current_direction = UP & current_floor = 2 & bool(pending[3:3]) : 4;
+            current_direction = UP & current_floor = 2 & bool(pending[0:0]) : 1;
+
+            current_direction = UP & current_floor = 3 & bool(pending[2:2]) : 3;
+            current_direction = UP & current_floor = 3 & bool(pending[3:3]) : 4;
+            current_direction = UP & current_floor = 3 & bool(pending[1:1]) : 2;
+            current_direction = UP & current_floor = 3 & bool(pending[0:0]) : 1;
+
+            current_direction = UP & current_floor = 4 & bool(pending[3:3]) : 4;
+            current_direction = UP & current_floor = 4 & bool(pending[2:2]) : 3;
+            current_direction = UP & current_floor = 4 & bool(pending[1:1]) : 2;
+            current_direction = UP & current_floor = 4 & bool(pending[0:0]) : 1;
+
+            -- Moving DOWN
+            current_direction = DOWN & current_floor = 4 & bool(pending[3:3]) : 4;
+            current_direction = DOWN & current_floor = 4 & bool(pending[2:2]) : 3;
+            current_direction = DOWN & current_floor = 4 & bool(pending[1:1]) : 2;
+            current_direction = DOWN & current_floor = 4 & bool(pending[0:0]) : 1;
+
+            current_direction = DOWN & current_floor = 3 & bool(pending[2:2]) : 3;
+            current_direction = DOWN & current_floor = 3 & bool(pending[1:1]) : 2;
+            current_direction = DOWN & current_floor = 3 & bool(pending[0:0]) : 1;
+            current_direction = DOWN & current_floor = 3 & bool(pending[3:3]) : 4;
+
+            current_direction = DOWN & current_floor = 2 & bool(pending[1:1]) : 2;
+            current_direction = DOWN & current_floor = 2 & bool(pending[0:0]) : 1;
+            current_direction = DOWN & current_floor = 2 & bool(pending[2:2]) : 3;
+            current_direction = DOWN & current_floor = 2 & bool(pending[3:3]) : 4;
+
+            current_direction = DOWN & current_floor = 1 & bool(pending[0:0]) : 1;
+            current_direction = DOWN & current_floor = 1 & bool(pending[1:1]) : 2;
+            current_direction = DOWN & current_floor = 1 & bool(pending[2:2]) : 3;
+            current_direction = DOWN & current_floor = 1 & bool(pending[3:3]) : 4;
+
+            -- IDLE: prioritize current floor, then lowest floor
+            current_direction = IDLE & bool(pending[0:0]) : 1;
+            current_direction = IDLE & bool(pending[1:1]) : 2;
+            current_direction = IDLE & bool(pending[2:2]) : 3;
+            current_direction = IDLE & bool(pending[3:3]) : 4;
+        esac;
+
+

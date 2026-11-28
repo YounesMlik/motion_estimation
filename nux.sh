@@ -1,0 +1,1 @@
+nuXmv $1 | sed '1,/^For bugs please report/d'

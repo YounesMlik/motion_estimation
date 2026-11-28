@@ -8,6 +8,7 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "dearpygui>=2.3.1",
     "ipykernel>=7.4.0",
     "matplotlib>=3.11.2",
     "mediapy>=1.2.7",
@@ -21,6 +22,7 @@ dependencies = [
 [project.scripts]
 motion-estimation = "motion_estimation:main"
 motion-detection = "motion_detection:main"
+elevator-ui = "elevator_ui:main"
 
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14.0"]

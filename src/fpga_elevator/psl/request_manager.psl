@@ -1,0 +1,26 @@
+
+vunit request_manager_properties (request_manager)
+{
+    default clock is rising_edge(clk);
+
+    -- An event sets the request on the next clock.
+    assert always (
+        rst = '0' and hall_up_events(0) = '1'
+        -> next (hall_up_requests(0) = '1')
+    );
+
+    -- A pending request persists without a clear.
+    assert always (
+        rst = '0' and hall_up_requests(0) = '1'
+        and hall_up_clear(0) = '0'
+        and hall_up_events(0) = '0'
+        -> next (hall_up_requests(0) = '1')
+    );
+
+    -- A clear removes the request unless an event coincides.
+    assert always (
+        rst = '0' and hall_up_clear(0) = '1'
+        and hall_up_events(0) = '0'
+        -> next (hall_up_requests(0) = '0')
+    );
+}

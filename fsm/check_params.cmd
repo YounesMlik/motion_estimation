@@ -1,0 +1,6 @@
+set on_failure_script_quits
+go
+check_ctlspec
+check_invar
+check_ltlspec
+quit

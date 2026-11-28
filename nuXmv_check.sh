@@ -1,0 +1,1 @@
+nuXmv -source fsm/check_params.cmd $1
