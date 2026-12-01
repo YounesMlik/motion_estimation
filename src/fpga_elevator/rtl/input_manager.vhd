@@ -1,4 +1,3 @@
-```vhdl
 LIBRARY ieee;
 USE ieee.std_logic_1164.ALL;
 
@@ -6,7 +5,7 @@ USE work.elevator_pkg.ALL;
 
 ENTITY input_manager IS
     GENERIC (
-        STABLE_CYCLES : POSITIVE
+        STABLE_CYCLES : POSITIVE := DEBOUNCE_STABLE_CYCLES
     );
     PORT (
         clk : IN STD_ULOGIC;
@@ -26,9 +25,9 @@ ARCHITECTURE structural OF input_manager IS
 
 BEGIN
 
-    GEN_HALL_UP : FOR floor IN floor_t GENERATE
+    GEN_HALL_UP : FOR floor IN floor_index_t GENERATE
 
-        CONDITIONER : ENTITY work.input_conditioner
+        CONDITIONER : ENTITY work.button_conditioner
             GENERIC MAP(
                 STABLE_CYCLES => STABLE_CYCLES
             )
@@ -43,9 +42,9 @@ BEGIN
 
     END GENERATE;
 
-    GEN_HALL_DOWN : FOR floor IN floor_t GENERATE
+    GEN_HALL_DOWN : FOR floor IN floor_index_t GENERATE
 
-        CONDITIONER : ENTITY work.input_conditioner
+        CONDITIONER : ENTITY work.button_conditioner
             GENERIC MAP(
                 STABLE_CYCLES => STABLE_CYCLES
             )
@@ -60,9 +59,9 @@ BEGIN
 
     END GENERATE;
 
-    GEN_CABIN : FOR floor IN floor_t GENERATE
+    GEN_CABIN : FOR floor IN floor_index_t GENERATE
 
-        CONDITIONER : ENTITY work.input_conditioner
+        CONDITIONER : ENTITY work.button_conditioner
             GENERIC MAP(
                 STABLE_CYCLES => STABLE_CYCLES
             )
@@ -78,4 +77,3 @@ BEGIN
     END GENERATE;
 
 END ARCHITECTURE;
-```

@@ -1,7 +1,7 @@
 LIBRARY ieee;
 USE ieee.std_logic_1164.ALL;
 
-ENTITY input_conditioner IS
+ENTITY button_conditioner IS
     GENERIC (
         STABLE_CYCLES : POSITIVE
     );
@@ -16,14 +16,11 @@ ENTITY input_conditioner IS
     );
 END ENTITY;
 
-ARCHITECTURE rtl OF input_conditioner IS
-
-    TYPE counter_t IS RANGE 0 TO STABLE_CYCLES - 1;
-
+ARCHITECTURE rtl OF button_conditioner IS
     SIGNAL sync_1 : STD_ULOGIC;
     SIGNAL sync_2 : STD_ULOGIC;
     SIGNAL stable_level : STD_ULOGIC;
-    SIGNAL counter : counter_t;
+    SIGNAL counter : NATURAL RANGE 0 TO STABLE_CYCLES - 1;
     SIGNAL rising : STD_ULOGIC;
     SIGNAL falling : STD_ULOGIC;
 
