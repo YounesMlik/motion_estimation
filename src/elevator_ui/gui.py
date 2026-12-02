@@ -1,6 +1,6 @@
 import dearpygui.dearpygui as dpg
 
-from .communication import SharedChannel
+from simulation_helpers.shared_channel import SharedChannel
 
 
 class ElevatorUI:
@@ -22,9 +22,11 @@ class ElevatorUI:
                 masks[direction] |= 1 << floor
 
         self.inputs.write(
-            masks["up"],
-            masks["down"],
-            masks["cabin"],
+            [
+                masks["up"],
+                masks["down"],
+                masks["cabin"],
+            ]
         )
 
     def read_outputs(self) -> None:

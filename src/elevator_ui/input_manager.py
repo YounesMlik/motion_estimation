@@ -1,4 +1,6 @@
-from .communication import SharedChannel
+from time import sleep
+
+from simulation_helpers.shared_channel import SharedChannel
 
 
 class InputManager:
@@ -22,9 +24,11 @@ class InputManager:
 
     def write_outputs(self) -> None:
         self.outputs.write(
-            self.hall_up,
-            self.hall_down,
-            self.cabin,
+            [
+                self.hall_up,
+                self.hall_down,
+                self.cabin,
+            ]
         )
 
     def update(self) -> None:
@@ -32,11 +36,17 @@ class InputManager:
         self.write_outputs()
 
 
-def run(inputs: SharedChannel, outputs: SharedChannel) -> None:
-    from time import sleep
+def run(input_path: str, output_path: str) -> None:
+    inputs = SharedChannel.attach(input_path, 3)
+    outputs = SharedChannel.attach(output_path, 3)
 
-    manager = InputManager(inputs, outputs)
+    try:
+        manager = InputManager(inputs, outputs)
 
-    while True:
-        manager.update()
-        sleep(0.01)
+        while True:
+            manager.update()
+            sleep(0.01)
+
+    finally:
+        inputs.close()
+        outputs.close()
