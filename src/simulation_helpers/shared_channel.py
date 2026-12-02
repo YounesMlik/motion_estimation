@@ -19,7 +19,7 @@ class SharedChannel[T: ctypes.Structure]:
 
         fd, channel.path = tempfile.mkstemp(
             prefix="elevator-channel-",
-            dir="/dev/shm",
+            dir="/dev/shm" if os.path.isdir("/dev/shm") else None,
         )
 
         try:
