@@ -4,15 +4,19 @@ import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import FallingEdge, ReadOnly, RisingEdge
 
+from elevator_ui.elevator_protocol import ElevatorInputs, ElevatorOutputs
 from simulation_helpers.shared_channel import SharedChannel
 
 
 @cocotb.test()
 async def test_elevator_top(dut):
     with (
-        SharedChannel.attach(os.environ["ELEVATOR_INPUT_PATH"], 3) as inputs,
-        SharedChannel.attach(os.environ["ELEVATOR_OUTPUT_PATH"], 3) as outputs,
-        SharedChannel.attach(os.environ["ELEVATOR_STOP_PATH"], 1) as stop,
+        SharedChannel.attach(
+            os.environ["ELEVATOR_INPUT_PATH"], ElevatorInputs
+        ) as inputs,
+        SharedChannel.attach(
+            os.environ["ELEVATOR_OUTPUT_PATH"], ElevatorOutputs
+        ) as outputs,
     ):
         dut.rst.value = 1
         dut.hall_up_raw.value = 0
@@ -29,25 +33,26 @@ async def test_elevator_top(dut):
 
         dut.rst.value = 0
 
-        while not stop.read()[0]:
+        input_state = inputs.read()
+        while not input_state.stop_simulation:
             # Read GUI inputs and drive VHDL before the next rising edge.
 
             await FallingEdge(dut.clk)
 
-            hall_up, hall_down, cabin = inputs.read()
+            input_state = inputs.read()
 
-            dut.hall_up_raw.value = hall_up
-            dut.hall_down_raw.value = hall_down
-            dut.cabin_raw.value = cabin
+            dut.hall_up_raw.value = input_state.hall_up_raw
+            dut.hall_down_raw.value = input_state.hall_down_raw
+            dut.cabin_raw.value = input_state.cabin_raw
 
             # Let VHDL process the inputs.
             await RisingEdge(dut.clk)
             await ReadOnly()
 
             outputs.write(
-                [
-                    int(dut.hall_up_requests.value),
-                    int(dut.hall_down_requests.value),
-                    int(dut.cabin_requests.value),
-                ]
+                ElevatorOutputs(
+                    hall_up_requests=int(dut.hall_up_requests.value),
+                    hall_down_requests=int(dut.hall_down_requests.value),
+                    cabin_requests=int(dut.cabin_requests.value),
+                )
             )

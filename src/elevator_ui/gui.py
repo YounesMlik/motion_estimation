@@ -1,13 +1,16 @@
+import ctypes
+
 import dearpygui.dearpygui as dpg
 
+from elevator_ui.elevator_protocol import ElevatorInputs, ElevatorOutputs
 from simulation_helpers.shared_channel import SharedChannel
 
 
 class ElevatorUI:
     def __init__(
         self,
-        inputs: SharedChannel,
-        outputs: SharedChannel,
+        inputs: SharedChannel[ElevatorInputs],
+        outputs: SharedChannel[ElevatorOutputs],
     ) -> None:
         self.inputs = inputs
         self.outputs = outputs
@@ -22,23 +25,27 @@ class ElevatorUI:
                 masks[direction] |= 1 << floor
 
         self.inputs.write(
-            [
-                masks["up"],
-                masks["down"],
-                masks["cabin"],
-            ]
+            ElevatorInputs(
+                hall_up_raw=masks["up"],
+                hall_down_raw=masks["down"],
+                cabin_raw=masks["cabin"],
+            )
         )
 
     def read_outputs(self) -> None:
-        hall_up, hall_down, cabin = self.outputs.read()
-        outputs = {"up": hall_up, "down": hall_down, "cabin": cabin}
+        output_state = self.outputs.read()
+        outputs = {
+            "up": output_state.hall_up_requests,
+            "down": output_state.hall_down_requests,
+            "cabin": output_state.cabin_requests,
+        }
 
         for (direction, floor), tag in self.buttons.items():
             dpg.set_value(tag + "_disp", bool(outputs[direction] & (1 << floor)))
 
-        dpg.set_value("hall_up", f"{hall_up:04b}")
-        dpg.set_value("hall_down", f"{hall_down:04b}")
-        dpg.set_value("cabin", f"{cabin:04b}")
+        dpg.set_value("hall_up", f"{output_state.hall_up_requests:04b}")
+        dpg.set_value("hall_down", f"{output_state.hall_down_requests:04b}")
+        dpg.set_value("cabin", f"{output_state.cabin_requests:04b}")
 
     def build(self) -> None:
         with dpg.window(label="Elevator Debugger", width=450, height=350):  # pyright: ignore[reportGeneralTypeIssues]
@@ -97,6 +104,8 @@ class ElevatorUI:
                 with dpg.group(horizontal=True):  # pyright: ignore[reportGeneralTypeIssues]
                     dpg.add_text(f"{key}:")
                     dpg.add_text("0000", tag=key)
+
+            dpg.add_text("0000", tag="sim_control")
 
     def run(self) -> None:
         dpg.create_context()

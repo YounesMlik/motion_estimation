@@ -1,13 +1,14 @@
 from time import sleep
 
+from elevator_ui.elevator_protocol import ElevatorInputs, ElevatorOutputs
 from simulation_helpers.shared_channel import SharedChannel
 
 
 class InputManager:
     def __init__(
         self,
-        inputs: SharedChannel,
-        outputs: SharedChannel,
+        inputs: SharedChannel[ElevatorInputs],
+        outputs: SharedChannel[ElevatorOutputs],
     ) -> None:
         self.inputs = inputs
         self.outputs = outputs
@@ -17,18 +18,18 @@ class InputManager:
         self.cabin = 0
 
     def read_inputs(self) -> None:
-        hall_up, hall_down, cabin = self.inputs.read()
-        self.hall_up |= hall_up
-        self.hall_down |= hall_down
-        self.cabin |= cabin
+        input_state = self.inputs.read()
+        self.hall_up |= input_state.hall_up_raw
+        self.hall_down |= input_state.hall_down_raw
+        self.cabin |= input_state.cabin_raw
 
     def write_outputs(self) -> None:
         self.outputs.write(
-            [
-                self.hall_up,
-                self.hall_down,
-                self.cabin,
-            ]
+            ElevatorOutputs(
+                hall_up_requests=self.hall_up,
+                hall_down_requests=self.hall_down,
+                cabin_requests=self.cabin,
+            )
         )
 
     def update(self) -> None:
@@ -37,8 +38,8 @@ class InputManager:
 
 
 def run(input_path: str, output_path: str) -> None:
-    inputs = SharedChannel.attach(input_path, 3)
-    outputs = SharedChannel.attach(output_path, 3)
+    inputs = SharedChannel.attach(input_path, ElevatorInputs)
+    outputs = SharedChannel.attach(output_path, ElevatorOutputs)
 
     try:
         manager = InputManager(inputs, outputs)
