@@ -1,5 +1,3 @@
-import ctypes
-
 import dearpygui.dearpygui as dpg
 
 from elevator_ui.elevator_protocol import ElevatorInputs, ElevatorOutputs
@@ -46,6 +44,7 @@ class ElevatorUI:
         dpg.set_value("hall_up", f"{output_state.hall_up_requests:04b}")
         dpg.set_value("hall_down", f"{output_state.hall_down_requests:04b}")
         dpg.set_value("cabin", f"{output_state.cabin_requests:04b}")
+        dpg.set_value("simulation_step_counter", f"{output_state.simulation_step_counter}")
 
     def build(self) -> None:
         with dpg.window(label="Elevator Debugger", width=450, height=350):  # pyright: ignore[reportGeneralTypeIssues]
@@ -105,7 +104,7 @@ class ElevatorUI:
                     dpg.add_text(f"{key}:")
                     dpg.add_text("0000", tag=key)
 
-            dpg.add_text("0000", tag="sim_control")
+            dpg.add_text("0", tag="simulation_step_counter")
 
     def run(self) -> None:
         dpg.create_context()

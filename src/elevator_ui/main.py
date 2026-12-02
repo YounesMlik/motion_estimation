@@ -15,7 +15,7 @@ def run_gui(input_path: str, output_path: str, stop_path: str = "") -> None:
         ui = ElevatorUI(inputs, outputs)
         ui.run()
     finally:
-        inputs.write(ElevatorInputs(stop_simulation=True))
+        inputs.write(ElevatorInputs(simulation_stop=True))
         inputs.close()
         outputs.close()
 

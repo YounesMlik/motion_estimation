@@ -34,7 +34,7 @@ async def test_elevator_top(dut):
         dut.rst.value = 0
 
         input_state = inputs.read()
-        while not input_state.stop_simulation:
+        while not input_state.simulation_stop:
             # Read GUI inputs and drive VHDL before the next rising edge.
 
             await FallingEdge(dut.clk)
@@ -51,6 +51,7 @@ async def test_elevator_top(dut):
 
             outputs.write(
                 ElevatorOutputs(
+                    simulation_step_counter=outputs.read().simulation_step_counter + 1,
                     hall_up_requests=int(dut.hall_up_requests.value),
                     hall_down_requests=int(dut.hall_down_requests.value),
                     cabin_requests=int(dut.cabin_requests.value),
