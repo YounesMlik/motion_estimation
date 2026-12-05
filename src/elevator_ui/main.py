@@ -4,44 +4,41 @@ from elevator_ui.elevator_protocol import ElevatorInputs, ElevatorOutputs
 from simulation_helpers.run import simulate
 from simulation_helpers.shared_channel import SharedChannel
 
-from .gui import ElevatorUI
+from .plant import ElevatorPlant
 
 
-def run_gui(input_path: str, output_path: str, stop_path: str = "") -> None:
+def run_simulation(input_path: str, output_path: str) -> None:
     inputs = SharedChannel.attach(input_path, ElevatorInputs)
     outputs = SharedChannel.attach(output_path, ElevatorOutputs)
 
-    try:
-        ui = ElevatorUI(inputs, outputs)
-        ui.run()
-    finally:
-        inputs.write(ElevatorInputs(simulation_stop=True))
-        inputs.close()
-        outputs.close()
+    plant = ElevatorPlant(inputs, outputs)
+    plant.run()
 
 
 def main() -> None:
     inputs = SharedChannel.create(ElevatorInputs)
     outputs = SharedChannel.create(ElevatorOutputs)
 
-    ui_process = Process(
-        target=run_gui,
+    simulation_process = Process(
+        target=run_simulation,
         args=(
             inputs.path,
             outputs.path,
         ),
     )
 
-    ui_process.start()
+    simulation_process.start()
 
     try:
         simulate(
             top_level="elevator_top",
             sources=[
-                "src/fpga_elevator/rtl/elevator_pkg.vhd",
+                "src/fpga_elevator/rtl/request_clear_generator.vhd",
+                "src/fpga_elevator/rtl/closest_scheduler.vhd",
                 "src/fpga_elevator/rtl/button_conditioner.vhd",
                 "src/fpga_elevator/rtl/input_manager.vhd",
                 "src/fpga_elevator/rtl/request_manager.vhd",
+                "src/fpga_elevator/rtl/closest_scheduler.vhd",
                 "src/fpga_elevator/rtl/elevator_top.vhd",
             ],
             test_module="test_elevator_top_sim",
@@ -53,10 +50,10 @@ def main() -> None:
             },
         )
     finally:
-        if ui_process.is_alive():
-            ui_process.terminate()
+        if simulation_process.is_alive():
+            simulation_process.terminate()
 
-        ui_process.join()
+        simulation_process.join()
 
         inputs.close()
         outputs.close()

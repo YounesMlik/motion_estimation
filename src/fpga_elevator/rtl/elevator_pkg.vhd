@@ -14,9 +14,9 @@ PACKAGE elevator_pkg IS
     CONSTANT DEBOUNCE_STABLE_CYCLES : POSITIVE := 50;
 
     -- SUBTYPE floor_t IS NATURAL RANGE 1 TO FLOORS;
-    SUBTYPE floor_index_t IS NATURAL RANGE 0 TO FLOORS - 1;
     SUBTYPE floor_distance_t IS NATURAL RANGE 0 TO FLOORS - 1;
     SUBTYPE scheduler_distance_t IS NATURAL RANGE 0 TO FLOORS;
+    SUBTYPE floor_index_t IS NATURAL RANGE 0 TO FLOORS - 1;
 
     TYPE floor_requests_t IS ARRAY (floor_index_t) OF STD_ULOGIC;
 

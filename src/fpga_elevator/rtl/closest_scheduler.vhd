@@ -10,8 +10,8 @@ ENTITY closest_scheduler IS
         hall_down_requests : IN floor_requests_t;
         cabin_requests : IN floor_requests_t;
 
-        current_floor : IN floor_t;
-        target_floor : OUT floor_t
+        current_floor : IN floor_index_t;
+        target_floor : OUT floor_index_t
     );
 END ENTITY;
 
@@ -20,7 +20,7 @@ ARCHITECTURE rtl OF closest_scheduler IS
 BEGIN
 
     PROCESS (ALL)
-        VARIABLE closest_floor : floor_t;
+        VARIABLE closest_floor : floor_index_t;
         VARIABLE closest_distance : scheduler_distance_t;
         VARIABLE distance : floor_distance_t;
         VARIABLE requested : BOOLEAN;
@@ -35,15 +35,15 @@ BEGIN
                 cabin_requests(i) = '1';
 
             IF requested THEN
-                IF i + 1 >= current_floor THEN
-                    distance := i + 1 - current_floor;
+                IF i >= current_floor THEN
+                    distance := i - current_floor;
                 ELSE
-                    distance := current_floor - (i + 1);
+                    distance := current_floor - (i);
                 END IF;
 
                 IF distance < closest_distance THEN
                     closest_distance := distance;
-                    closest_floor := i + 1;
+                    closest_floor := i;
                 END IF;
             END IF;
         END LOOP;

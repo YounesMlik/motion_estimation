@@ -15,7 +15,10 @@ ENTITY elevator_top IS
 
         hall_up_requests : OUT floor_requests_t;
         hall_down_requests : OUT floor_requests_t;
-        cabin_requests : OUT floor_requests_t
+        cabin_requests : OUT floor_requests_t;
+
+        current_floor : IN floor_index_t;
+        target_floor : OUT floor_index_t
     );
 END ENTITY elevator_top;
 
@@ -24,6 +27,10 @@ ARCHITECTURE structural OF elevator_top IS
     SIGNAL hall_up_events : floor_requests_t;
     SIGNAL hall_down_events : floor_requests_t;
     SIGNAL cabin_events : floor_requests_t;
+
+    SIGNAL hall_up_clear : floor_requests_t;
+    SIGNAL hall_down_clear : floor_requests_t;
+    SIGNAL cabin_clear : floor_requests_t;
 
 BEGIN
 
@@ -57,6 +64,26 @@ BEGIN
             hall_up_clear => "0000",
             hall_down_clear => "0000",
             cabin_clear => "0000"
+        );
+
+    closest_scheduler_inst : ENTITY work.closest_scheduler
+        PORT MAP(
+            hall_up_requests => hall_up_requests,
+            hall_down_requests => hall_down_requests,
+            cabin_requests => cabin_requests,
+
+            current_floor => current_floor,
+            target_floor => target_floor
+        );
+
+    request_clear_generator_inst : ENTITY work.request_clear_generator
+        PORT MAP(
+            hall_up_clear => hall_up_clear,
+            hall_down_clear => hall_down_clear,
+            cabin_clear => cabin_clear,
+
+            current_floor => current_floor,
+            target_floor => target_floor
         );
 
 END ARCHITECTURE structural;
