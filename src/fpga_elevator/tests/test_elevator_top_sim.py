@@ -20,11 +20,47 @@ class ElevatorDUT(Protocol):
     hall_up_raw: LogicObject
     hall_down_raw: LogicObject
     cabin_raw: LogicObject
-    current_floor: LogicObject
-    target_floor: LogicObject
     hall_up_requests: LogicObject
     hall_down_requests: LogicObject
     cabin_requests: LogicObject
+    current_floor: LogicObject
+    target_floor: LogicObject
+
+
+@dataclass(slots=True)
+class DUTState:
+    hall_up_raw: int
+    hall_down_raw: int
+    cabin_raw: int
+    hall_up_requests: int
+    hall_down_requests: int
+    cabin_requests: int
+    current_floor: int
+    target_floor: int
+
+    def __init__(self, dut: ElevatorDUT) -> None:
+        self.hall_up_raw = reverse_bits(int(dut.hall_up_raw.value))
+        self.hall_down_raw = reverse_bits(int(dut.hall_down_raw.value))
+        self.cabin_raw = reverse_bits(int(dut.cabin_raw.value))
+
+        self.hall_up_requests = reverse_bits(int(dut.hall_up_requests.value))
+        self.hall_down_requests = reverse_bits(int(dut.hall_down_requests.value))
+        self.cabin_requests = reverse_bits(int(dut.cabin_requests.value))
+
+        self.current_floor = int(dut.current_floor)
+        self.target_floor = int(dut.target_floor.value)
+
+    def set_dut(self, dut: ElevatorDUT) -> None:
+        dut.hall_up_raw.value = reverse_bits(self.hall_up_raw)
+        dut.hall_down_raw.value = reverse_bits(self.hall_down_raw)
+        dut.cabin_raw.value = reverse_bits(self.cabin_raw)
+
+        dut.hall_up_requests.value = reverse_bits(self.hall_up_requests)
+        dut.hall_down_requests.value = reverse_bits(self.hall_down_requests)
+        dut.cabin_requests.value = reverse_bits(self.cabin_requests)
+
+        dut.current_floor.value = self.current_floor
+        dut.target_floor.value = self.target_floor
 
 
 @cocotb.test()
@@ -62,6 +98,7 @@ async def test_elevator_top(dut: ElevatorDUT):
 @dataclass
 class ElevatorPlant:
     current_floor: int = 0
+
     def drive(self, dut: ElevatorDUT) -> None:
         dut.current_floor.value = self.current_floor
 
@@ -104,7 +141,7 @@ def collect_outputs(
         hall_down_requests=reverse_bits(int(dut.hall_down_requests.value)),
         cabin_requests=reverse_bits(int(dut.cabin_requests.value)),
         target_floor=int(dut.target_floor.value),
-        current_floor=plant.current_floor,
+        current_floor=int(plant.current_floor),
     )
 
 
