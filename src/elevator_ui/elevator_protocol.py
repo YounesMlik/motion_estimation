@@ -1,5 +1,6 @@
 import ctypes
 from copy import copy
+from enum import IntEnum
 from typing import TYPE_CHECKING, Any, Never, Self, dataclass_transform
 
 
@@ -48,6 +49,12 @@ class ElevatorOutputs(StrictStructure):
         ("cabin_requests", ctypes.c_uint8),
         ("target_floor", ctypes.c_uint8),
     ]
+
+
+class Direction(IntEnum):
+    IDLE = 0
+    UP = 1
+    DOWN = 2
 
 
 def replace[T](obj: T, **changes: Any) -> T:

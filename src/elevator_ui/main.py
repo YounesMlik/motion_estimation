@@ -40,6 +40,7 @@ def main() -> None:
                 "src/fpga_elevator/rtl/request_manager.vhd",
                 "src/fpga_elevator/rtl/closest_scheduler.vhd",
                 # "src/fpga_elevator/rtl/collective_scheduler.vhd",
+                "src/fpga_elevator/rtl/trip_planner.vhd",
                 "src/fpga_elevator/rtl/elevator_top.vhd",
             ],
             test_module="test_elevator_top_sim",

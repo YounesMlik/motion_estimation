@@ -18,7 +18,10 @@ ENTITY elevator_top IS
         cabin_requests : OUT floor_requests_t;
 
         current_floor : IN floor_index_t;
-        target_floor : OUT floor_index_t
+        target_floor : OUT floor_index_t;
+
+        trip_direction : OUT direction_t;
+        trip_distance : OUT floor_distance_t
     );
 END ENTITY elevator_top;
 
@@ -88,5 +91,21 @@ BEGIN
             current_floor => current_floor,
             target_floor => target_floor
         );
+
+    trip_planner : ENTITY work.trip_planner
+        PORT MAP(
+            current_floor => current_floor,
+            target_floor => target_floor,
+            
+            direction => trip_direction,
+            distance => trip_distance
+        );
+
+    
+    -- drive_controller_inst : ENTITY work.drive_controller
+    --     PORT MAP(
+    --         trip_direction => trip_direction,
+    --         trip_distance => trip_distance
+    --     );
 
 END ARCHITECTURE structural;
