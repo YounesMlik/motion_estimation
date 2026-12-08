@@ -1,4 +1,5 @@
 import dearpygui.dearpygui as dpg
+from cocotb.types import Array, Range
 
 from elevator_ui.elevator_protocol import ElevatorInputs, ElevatorOutputs
 
@@ -22,7 +23,7 @@ class ElevatorUI(dearpyguiUI):
 
         for (direction, floor), tag in self.buttons.items():
             if dpg.is_item_active(tag + "_btn"):
-                masks[direction] |= 1 << floor
+                masks[direction] = set_request(masks[direction], floor)
 
         return ElevatorInputs(
             hall_up_raw=masks["up"],
@@ -33,7 +34,7 @@ class ElevatorUI(dearpyguiUI):
     def update_display(
         self, input_state: ElevatorInputs, output_state: ElevatorOutputs
     ) -> None:
-        dpg.set_value("current_floor", f"{input_state.current_floor}")
+        dpg.set_value("current_floor", f"{output_state.current_floor}")
 
         outputs = {
             "up": output_state.hall_up_requests,
@@ -42,10 +43,7 @@ class ElevatorUI(dearpyguiUI):
         }
 
         for (direction, floor), tag in self.buttons.items():
-            dpg.set_value(
-                tag + "_disp",
-                bool(outputs[direction] & (1 << floor)),
-            )
+            dpg.set_value(tag + "_disp", is_requested(outputs[direction], floor))
 
         dpg.set_value("hall_up", f"{output_state.hall_up_requests:04b}")
         dpg.set_value("hall_down", f"{output_state.hall_down_requests:04b}")
@@ -135,3 +133,15 @@ class ElevatorUI(dearpyguiUI):
     ) -> None:
         self.update_display(input_state, output_state)
         dpg.render_dearpygui_frame()
+
+
+def is_requested(requests: int, floor: int) -> bool:
+    return bool(requests & (1 << floor))
+
+
+def set_request(requests: int, floor: int) -> int:
+    return requests | (1 << floor)
+
+
+def clear_request(requests: int, floor: int) -> int:
+    return requests & ~(1 << floor)

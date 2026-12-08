@@ -1,8 +1,11 @@
-from typing import Protocol
+from copy import copy
+from typing import Any, Protocol
 
 from elevator_ui.elevator_protocol import ElevatorInputs, ElevatorOutputs
 from elevator_ui.gui import ElevatorUI
 from simulation_helpers.shared_channel import SharedChannel
+
+FLOORS = 4
 
 
 class PlantUI(Protocol):
@@ -39,7 +42,7 @@ class ElevatorPlant:
                 input_state = self.ui.get_inputs()
                 output_state = self.outputs.read()
 
-                input_state.current_floor = output_state.target_floor
+                # input_state = self.update(input_state, output_state)
 
                 self.inputs.write(input_state)
                 self.ui.render(input_state, output_state)
@@ -49,7 +52,11 @@ class ElevatorPlant:
             self.inputs.close()
             self.outputs.close()
 
-    # @staticmethod
-    # def update(output_state: ElevatorOutputs) -> ElevatorInputs:
-    #     input_state = 
-    #     return input_state
+    @staticmethod
+    def update(
+        input_state: ElevatorInputs, output_state: ElevatorOutputs
+    ) -> ElevatorInputs:
+        input_state = input_state.replace(
+            current_floor=output_state.target_floor,
+        )
+        return input_state

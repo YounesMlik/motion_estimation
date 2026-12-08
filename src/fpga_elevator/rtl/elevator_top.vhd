@@ -61,13 +61,16 @@ BEGIN
             hall_down_requests => hall_down_requests,
             cabin_requests => cabin_requests,
 
-            hall_up_clear => "0000",
-            hall_down_clear => "0000",
-            cabin_clear => "0000"
+            hall_up_clear => hall_up_clear,
+            hall_down_clear => hall_down_clear,
+            cabin_clear => cabin_clear
         );
 
     closest_scheduler_inst : ENTITY work.closest_scheduler
         PORT MAP(
+            clk => clk,
+            rst => rst,
+
             hall_up_requests => hall_up_requests,
             hall_down_requests => hall_down_requests,
             cabin_requests => cabin_requests,

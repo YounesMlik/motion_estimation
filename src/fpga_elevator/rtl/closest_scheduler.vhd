@@ -6,6 +6,9 @@ USE work.elevator_pkg.ALL;
 
 ENTITY closest_scheduler IS
     PORT (
+        clk : IN STD_ULOGIC;
+        rst : IN STD_ULOGIC;
+
         hall_up_requests : IN floor_requests_t;
         hall_down_requests : IN floor_requests_t;
         cabin_requests : IN floor_requests_t;
