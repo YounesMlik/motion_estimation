@@ -87,14 +87,12 @@ async def process_video(
 async def render(
     dut: AXIStreamVideoDUT,
     video: Iterable[BGRImage],
-    *,
-    skip: int = 100,
 ) -> AsyncIterator[BGRImage]:
 
-    frames = (GrayImage(BGR2gray(frame)) for frame in islice(video, skip, None))
+    frames = (GrayImage(BGR2gray(frame)) for frame in video)
 
     async with aclosing(process_video(dut, frames)) as results:
-        index = skip
+        index = 0
 
         async for frame in results:
             index += 1

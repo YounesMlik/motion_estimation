@@ -1,4 +1,4 @@
-
+from itertools import islice
 from pathlib import Path
 
 import cocotb
@@ -14,37 +14,9 @@ from motion_estimation.video import (
     read_video,
     read_video_from_jpeg_frames,
     resize_video,
+    resize_video_async,
     show_video_async,
 )
-
-# @cocotb.test(timeout_time=10, timeout_unit="us")
-# async def test_frame_differencing(dut):
-#     dut.i_aresetn.value = 0
-#     dut.s_axis_gray8_tvalid.value = 0
-#     dut.m_axis_gray8_tready.value = 0
-
-#     cocotb.start_soon(Clock(dut.i_clk, 10, unit="ns").start())
-
-#     await ClockCycles(dut.i_clk, 5)
-#     await FallingEdge(dut.i_clk)
-#     dut.i_aresetn.value = 1
-
-#     frames = [
-#         np.full((5, 5), 10, dtype=np.uint8),
-#         np.full((5, 5), 30, dtype=np.uint8),
-#         np.full((5, 5), 15, dtype=np.uint8),
-#     ]
-
-#     expected = iter([
-#         np.zeros_like(frames[0]),
-#         np.full((5, 5), 20, dtype=np.uint8),
-#         np.full((5, 5), 15, dtype=np.uint8),
-#     ])
-
-#     async for result in process_video(dut, frames):
-#         np.testing.assert_array_equal(result, next(expected))
-
-#     assert next(expected, None) is None
 
 
 @cocotb.test()
@@ -65,15 +37,16 @@ async def test_motion_detection(dut: AXIStreamVideoDUT):
     video = read_video_from_jpeg_frames("../../../data/sofa/input")
     # video = read_video("../../../data/Sintel_360_10s_1MB.mp4")
     video = resize_video(video, 50, 50)
+    video = islice(video, 100, None)
 
     await show_video_async(
-        hstack_videos_async(
-            to_async(video),
-            render(
-                dut,
-                video,
-                skip=100,
+        resize_video_async(
+            hstack_videos_async(
+                to_async(video),
+                render(dut, video),
             ),
+            800,
+            400,
         ),
         fps=30,
         title="FPGA Motion Detection",

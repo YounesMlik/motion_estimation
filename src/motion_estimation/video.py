@@ -7,7 +7,7 @@ import cv2
 import numpy as np
 
 from motion_estimation.flow import GrayImage
-from motion_estimation.types import BGRImage, RGBImage, parse_NDArray, resize_image
+from motion_estimation.types import BGRImage, RGBImage, parse_NDArray, resize_image, to_async
 
 
 @contextmanager
@@ -125,8 +125,6 @@ async def hstack_videos_async(
         yield BGRImage(np.hstack(frames))
 
 
-
-
 def resize_video[T: BGRImage | RGBImage | GrayImage](
     video: Iterable[T],
     width: int,
@@ -134,3 +132,13 @@ def resize_video[T: BGRImage | RGBImage | GrayImage](
     interpolation: int = cv2.INTER_AREA,
 ) -> Iterator[T]:
     return (resize_image(frame, width, height, interpolation) for frame in video)
+
+
+async def resize_video_async[T: BGRImage | RGBImage | GrayImage](
+    video: Iterable[T] | AsyncIterable[T],
+    width: int,
+    height: int,
+    interpolation: int = cv2.INTER_AREA,
+) -> AsyncIterator[T]:
+    async for frame in to_async(video):
+        yield resize_image(frame, width, height, interpolation)
