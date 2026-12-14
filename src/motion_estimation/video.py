@@ -1,4 +1,4 @@
-from collections.abc import Generator, Iterable
+from collections.abc import AsyncIterable, Generator, Iterable
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -73,6 +73,30 @@ def show_video(frames: Iterable[BGRImage], *, fps: int = 30, title="Video"):
 
             if cv2.getWindowProperty(title, cv2.WND_PROP_VISIBLE) < 1:
                 break
+    except cv2.error:
+        pass
+    finally:
+        cv2.destroyAllWindows()
+
+
+async def show_video_async(
+    frames: AsyncIterable[BGRImage],
+    *,
+    fps: int = 30,
+    title: str = "Video",
+) -> None:
+    delay = max(1, round(1000 / fps))
+
+    try:
+        async for frame in frames:
+            cv2.imshow(title, frame)
+
+            if cv2.waitKey(delay) & 0xFF == ord("q"):
+                break
+
+            if cv2.getWindowProperty(title, cv2.WND_PROP_VISIBLE) < 1:
+                break
+
     except cv2.error:
         pass
     finally:
