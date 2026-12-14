@@ -1,12 +1,13 @@
-from collections.abc import AsyncIterable, Generator, Iterable
+from collections.abc import AsyncIterable, AsyncIterator, Generator, Iterable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Any, overload
 
 import cv2
 import numpy as np
 
 from motion_estimation.flow import GrayImage
-from motion_estimation.types import BGRImage, RGBImage, parse_NDArray
+from motion_estimation.types import BGRImage, RGBImage, parse_NDArray, resize_image
 
 
 @contextmanager
@@ -101,3 +102,35 @@ async def show_video_async(
         pass
     finally:
         cv2.destroyAllWindows()
+
+
+def hstack_videos(*videos: Iterable[BGRImage]) -> Iterable[BGRImage]:
+    return map(lambda *vs: BGRImage(np.hstack((*vs,))), *videos)
+
+
+async def hstack_videos_async(
+    *videos: AsyncIterable[BGRImage],
+) -> AsyncIterator[BGRImage]:
+    if not videos:
+        return
+
+    iterators = [aiter(video) for video in videos]
+
+    while True:
+        try:
+            frames = [await anext(it) for it in iterators]
+        except StopAsyncIteration:
+            return
+
+        yield BGRImage(np.hstack(frames))
+
+
+
+
+def resize_video[T: BGRImage | RGBImage | GrayImage](
+    video: Iterable[T],
+    width: int,
+    height: int,
+    interpolation: int = cv2.INTER_AREA,
+) -> Iterator[T]:
+    return (resize_image(frame, width, height, interpolation) for frame in video)

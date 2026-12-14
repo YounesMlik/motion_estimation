@@ -4,13 +4,25 @@ from itertools import islice
 from pathlib import Path
 from typing import Protocol
 
+import cv2
 import numpy as np
 from cocotb.handle import LogicArrayObject, LogicObject
 from cocotb.triggers import FallingEdge, RisingEdge
 from numpy.typing import NDArray
 
-from motion_estimation.types import BGR2gray, BGRImage, GrayImage, gray2BGR
-from motion_estimation.video import read_video_from_jpeg_frames, show_video_async
+from motion_estimation.types import (
+    BGR2gray,
+    BGRImage,
+    GrayImage,
+    gray2BGR,
+    parse_NDArray,
+    to_async,
+)
+from motion_estimation.video import (
+    hstack_videos_async,
+    read_video_from_jpeg_frames,
+    show_video_async,
+)
 
 
 class AXIStreamVideoDUT(Protocol):
@@ -74,32 +86,20 @@ async def process_video(
 
 async def render(
     dut: AXIStreamVideoDUT,
-    folder_path: str | Path,
+    video: Iterable[BGRImage],
     *,
-    fps: int = 30,
-    title: str = "Motion detection",
     skip: int = 100,
-) -> None:
-    frames = map(
-        BGR2gray,
-        islice(read_video_from_jpeg_frames(folder_path), skip, None),
-    )
+) -> AsyncIterator[BGRImage]:
+
+    frames = (GrayImage(BGR2gray(frame)) for frame in islice(video, skip, None))
 
     async with aclosing(process_video(dut, frames)) as results:
+        index = skip
 
-        async def output_frames() -> AsyncIterator[BGRImage]:
-            index = skip
-
-            async for frame in results:
-                index += 1
-                print(f"Processed frame {index}", flush=True)
-                yield gray2BGR(GrayImage(frame))
-
-        await show_video_async(
-            output_frames(),
-            fps=fps,
-            title=title,
-        )
+        async for frame in results:
+            index += 1
+            print(f"Processed frame {index}", flush=True)
+            yield gray2BGR(GrayImage(frame))
 
 
 # async def render(

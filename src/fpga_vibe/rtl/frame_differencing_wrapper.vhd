@@ -6,8 +6,8 @@ USE ieee.numeric_std.ALL;
 ENTITY frame_differencing_wrapper IS
   GENERIC (
     G_PIXEL_WIDTH : POSITIVE := 8;
-    G_LINE_WIDTH : POSITIVE := 320;
-    G_NUM_ROW : POSITIVE := 240
+    G_LINE_WIDTH : POSITIVE := 50;
+    G_NUM_ROW : POSITIVE := 50
   );
   PORT (
     i_clk : IN STD_ULOGIC;

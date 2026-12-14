@@ -1,7 +1,7 @@
-from collections.abc import Callable
+from collections.abc import AsyncIterable, AsyncIterator, Callable, Iterable
 from dataclasses import dataclass
 from types import NoneType
-from typing import Any, NewType, overload
+from typing import Any, NewType, cast, overload
 
 import cv2
 import numpy as np
@@ -105,3 +105,30 @@ def RGB2gray(image: RGBImage) -> GrayImage:
 
 def gray2BGR(image: GrayImage) -> BGRImage:
     return BGRImage(parse_NDArray(cv2.cvtColor(image, cv2.COLOR_GRAY2BGR), np.uint8))
+
+
+async def to_async[T](
+    items: Iterable[T] | AsyncIterable[T],
+) -> AsyncIterator[T]:
+    if isinstance(items, AsyncIterable):
+        async for item in items:
+            yield item
+    else:
+        for item in items:
+            yield item
+
+
+def resize_image[T: BGRImage | RGBImage | GrayImage](
+    image: T,
+    width: int,
+    height: int,
+    interpolation: int = cv2.INTER_AREA,
+) -> T:
+    return cast(
+        T,
+        cv2.resize(
+            image,
+            (width, height),
+            interpolation=interpolation,
+        ),
+    )

@@ -1,12 +1,21 @@
+
 from pathlib import Path
 
 import cocotb
+import cv2
 import numpy as np
 from cocotb.clock import Clock
-from cocotb.triggers import ClockCycles, FallingEdge, with_timeout
+from cocotb.triggers import ClockCycles, FallingEdge
 
-from fpga_vibe.process_video import AXIStreamVideoDUT, process_video, render
-
+from fpga_vibe.process_video import AXIStreamVideoDUT, render
+from motion_estimation.types import to_async
+from motion_estimation.video import (
+    hstack_videos_async,
+    read_video,
+    read_video_from_jpeg_frames,
+    resize_video,
+    show_video_async,
+)
 
 # @cocotb.test(timeout_time=10, timeout_unit="us")
 # async def test_frame_differencing(dut):
@@ -53,11 +62,19 @@ async def test_motion_detection(dut: AXIStreamVideoDUT):
 
     print(Path("../../../data/sofa/input").resolve())
 
+    video = read_video_from_jpeg_frames("../../../data/sofa/input")
+    # video = read_video("../../../data/Sintel_360_10s_1MB.mp4")
+    video = resize_video(video, 50, 50)
 
-    await render(
-        dut,
-        "../../../data/sofa/input",
+    await show_video_async(
+        hstack_videos_async(
+            to_async(video),
+            render(
+                dut,
+                video,
+                skip=100,
+            ),
+        ),
         fps=30,
         title="FPGA Motion Detection",
-        skip=100,
     )
