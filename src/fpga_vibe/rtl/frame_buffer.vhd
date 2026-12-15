@@ -3,7 +3,7 @@ LIBRARY ieee;
 USE ieee.std_logic_1164.ALL;
 USE ieee.numeric_std.ALL;
 
-ENTITY frame_pixel_buffer IS
+ENTITY frame_buffer IS
     GENERIC (
         G_PIXEL_WIDTH : POSITIVE := 8;
         G_DEPTH : POSITIVE := 640 * 480;
@@ -27,12 +27,10 @@ ENTITY frame_pixel_buffer IS
     );
 END ENTITY;
 
-ARCHITECTURE rtl OF frame_pixel_buffer IS
+ARCHITECTURE rtl OF frame_buffer IS
 
     TYPE memory_t IS ARRAY (0 TO G_DEPTH - 1) OF
     STD_ULOGIC_VECTOR(G_PIXEL_WIDTH - 1 DOWNTO 0);
-
-    SIGNAL memory : memory_t;
 
     SIGNAL response_valid : STD_ULOGIC := '0';
 
@@ -43,8 +41,6 @@ ARCHITECTURE rtl OF frame_pixel_buffer IS
 
 BEGIN
 
-    -- Accept a request if the response register is empty
-    -- or its current response is being consumed.
     request_ready <= NOT response_valid OR i_ready;
 
     o_ready <= request_ready;
@@ -54,6 +50,7 @@ BEGIN
     o_new_pixel <= new_pixel;
 
     PROCESS (i_clk)
+        VARIABLE memory : memory_t;
         VARIABLE address : NATURAL RANGE 0 TO G_DEPTH - 1;
     BEGIN
         IF rising_edge(i_clk) THEN
@@ -69,13 +66,8 @@ BEGIN
 
                     address := to_integer(i_addr);
 
-                    -- Read old pixel before writing new pixel.
                     old_pixel <= memory(address);
-
-                    -- Store current pixel.
-                    memory(address) <= i_pixel;
-
-                    -- Register current pixel.
+                    memory(address) := i_pixel;
                     new_pixel <= i_pixel;
 
                 END IF;
