@@ -1,29 +1,115 @@
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Iterator
 from typing import Protocol
 
 import numpy as np
 from numpy.typing import NDArray
+from scipy.ndimage import median_filter
 
-from motion_estimation.types import BGR2gray, BGRImage, GrayImage, gray2BGR
+from motion_estimation.types import (
+    BGR2gray,
+    BGRImage,
+    GrayImage,
+    Mask,
+    gray2BGR,
+    mask2gray,
+)
 
-type Mask = NDArray[np.bool_]
+Indices = NDArray[np.intp]
 
 
-# 1. Define the protocol
-class Processor(Protocol):
+class BackgroundModel(Protocol):
     def initialize(self, frame: GrayImage) -> None: ...
-    def apply(self, frame: GrayImage) -> GrayImage: ...
+
+    def classify(self, frame: GrayImage) -> Mask: ...
+
+    def update(
+        self,
+        frame: GrayImage,
+        foreground: Mask,
+    ) -> None: ...
+
+    def reset(self) -> None: ...
 
 
-def process_video_helper(
-    video: Iterable[BGRImage],
-    processor: Processor,
-) -> Iterable[BGRImage]:
-    for i, frame in enumerate(video):
-        frame = BGR2gray(frame)
-        if i == 0:
-            processor.initialize(frame)
-            continue
+Postprocessor = Callable[[GrayImage], GrayImage]
 
-        mask = processor.apply(frame)
-        yield gray2BGR(mask)
+
+class MotionDetector:
+    def __init__(
+        self,
+        model: BackgroundModel,
+        *,
+        postprocess: Postprocessor | None = lambda frame: median_filter(frame, 3),
+    ) -> None:
+        self.model = model
+        self.postprocess = postprocess
+        self.shape: tuple[int, ...] | None = None
+
+    def initialize(self, frame: GrayImage) -> None:
+        self.reset()
+        self.model.initialize(frame)
+        self.shape = frame.shape
+
+    def apply(self, frame: GrayImage) -> GrayImage:
+        self._validate_frame(frame)
+
+        # Classification
+        foreground = self.model.classify(frame)
+
+        # Model update
+        self.model.update(frame, foreground)
+
+        # Postprocessing
+        mask = mask2gray(foreground)
+
+        if self.postprocess is not None:
+            mask = self.postprocess(mask)
+
+        return mask
+
+    def process_video(
+        self,
+        video: Iterable[BGRImage],
+    ) -> Iterator[BGRImage]:
+        for i, frame in enumerate(video):
+            gray = BGR2gray(frame)
+
+            if i == 0:
+                self.initialize(gray)
+                continue
+
+            yield gray2BGR(self.apply(gray))
+
+    def reset(self) -> None:
+        self.model.reset()
+        self.shape = None
+
+    def _validate_frame(self, frame: GrayImage) -> None:
+        if self.shape is None:
+            raise RuntimeError("Call initialize() first")
+
+        if frame.shape != self.shape:
+            raise ValueError("Frame shape changed")
+
+
+class BackgroundRepresentation(Protocol):
+    def initialize(
+        self,
+        frame: GrayImage,
+        rng: np.random.Generator,
+    ) -> None: ...
+
+    def classify(
+        self,
+        frame: GrayImage,
+    ) -> Mask: ...
+
+    def update(
+        self,
+        ys: Indices,
+        xs: Indices,
+        values: GrayImage,
+        rng: np.random.Generator,
+    ) -> None: ...
+
+    def reset(self) -> None: ...

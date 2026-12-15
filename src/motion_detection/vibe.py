@@ -6,8 +6,8 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy import ndimage
 
-from motion_detection.utils import process_video_helper
-from motion_estimation.types import BGRImage, GrayImage
+from motion_detection.utils import BackgroundRepresentation, Indices
+from motion_estimation.types import BGRImage, GrayImage, Mask
 
 type Image = NDArray[np.uint8]
 type Samples = NDArray[np.uint8]  # (N, H, W)
@@ -35,163 +35,83 @@ OFFSETS = np.array(
 
 @dataclass(frozen=True, slots=True)
 class ViBeConfig:
-    nb_samples: int = 20
-    req_matches: int = 2
-    radius: float = 20.0
     subsampling_factor: int = 16
 
-    blink_increment: int = 15
-    blink_decrement: int = 1
-    blink_max: int = 150
-    blink_threshold: int = 50
-
     def __post_init__(self) -> None:
-        if self.nb_samples < 1:
-            raise ValueError("nb_samples must be positive")
-        if not 1 <= self.req_matches <= self.nb_samples:
-            raise ValueError("req_matches must be between 1 and nb_samples")
-        if self.radius <= 0:
-            raise ValueError("radius must be positive")
         if self.subsampling_factor < 1:
             raise ValueError("subsampling_factor must be positive")
-        if self.blink_increment < 1:
-            raise ValueError("blink_increment must be positive")
-        if self.blink_decrement < 1:
-            raise ValueError("blink_decrement must be positive")
-        if self.blink_max < 1:
-            raise ValueError("blink_max must be positive")
-        if self.blink_max > 255:
-            raise ValueError("blink_max must not exceed 255")
-        if not 1 <= self.blink_threshold <= self.blink_max:
-            raise ValueError("blink_threshold must be between 1 and blink_max")
 
 
-class ViBe:
-    config: ViBeConfig
-    seed: int | None
-    rng: np.random.Generator
-    samples: np.ndarray | None
-    shape: tuple
-    blink_count: np.ndarray | None
-    previous_foreground: np.ndarray | None
-
-    def __init__(self, config: ViBeConfig | None, *, seed: int | None = None):
-        self.config = config if config is not None else ViBeConfig()
+class ViBeModel[T: BackgroundRepresentation]:
+    def __init__(
+        self,
+        background: T,
+        config: ViBeConfig | None = None,
+        *,
+        seed: int | None = None,
+    ):
+        self.background = background
+        self.config = config or ViBeConfig()
         self.seed = seed
-        self.reset()
+        self.rng = np.random.default_rng(seed)
 
-    def initialize(self, frame: GrayImage):
-        self.reset()
-        h, w = frame.shape
-        ys, xs = np.indices(frame.shape)
+    def initialize(self, frame: GrayImage) -> None:
+        self.background.initialize(frame, self.rng)
 
-        self.samples = np.empty((self.config.nb_samples, h, w), dtype=np.uint8)
-        self.shape = frame.shape
-        self.blink_count = np.zeros(self.shape, dtype=np.uint8)
+    def classify(self, frame: GrayImage) -> Mask:
+        return self.background.classify(frame)
 
-        for i in range(self.config.nb_samples):
-            dy, dx = self._choose_random_neighbor()
-            self.samples[i] = frame[
-                np.clip(ys + dy, 0, h - 1),
-                np.clip(xs + dx, 0, w - 1),
-            ]
-
-    def apply(self, frame: GrayImage):
-        self._validate_frame(frame)
-        if self.samples is None:
-            raise RuntimeError("Call initialize() first")
-
-        foreground = self._classify(frame, self.samples)
-        blinking_mask = self._detect_blinking(foreground)
-        background = ~foreground & ~blinking_mask
-
-        update = self._generate_update(frame, background)
+    def update(
+        self,
+        frame: GrayImage,
+        foreground: Mask,
+    ) -> None:
+        update = self._generate_update(~foreground)
         self._apply_update(update, frame)
 
-        foreground = foreground.astype(np.uint8) * 255
-        foreground = ndimage.median_filter(foreground, 3)
+    def _generate_update(
+        self,
+        background: Mask,
+    ) -> Update:
+        h, w = background.shape
+        ys, xs = np.indices(background.shape)
 
-        return foreground
-
-    def _choose_random_neighbor(self) -> np.ndarray[tuple[Literal[2], ...]]:
-        return OFFSETS[self.rng.integers(len(OFFSETS), size=self.shape)].transpose(
-            2, 0, 1
+        selected = background & (
+            self.rng.integers(
+                self.config.subsampling_factor,
+                size=background.shape,
+            )
+            == 0
         )
 
-    def _classify(self, frame: GrayImage, samples: np.ndarray):
-        diff = np.maximum(samples, frame) - np.minimum(samples, frame)
-        matches = np.count_nonzero(diff < self.config.radius, axis=0)
+        dy, dx = self._choose_random_neighbor(background.shape)
 
-        return matches < self.config.req_matches
-
-    def _detect_blinking(self, foreground: np.ndarray):
-        if self.previous_foreground is None:
-            self.previous_foreground = foreground.copy()
-            return np.zeros(self.shape, dtype=bool)
-
-        if self.blink_count is None:
-            raise RuntimeError("Blink counter not initialized")
-
-        changed = foreground != self.previous_foreground
-
-        self.blink_count = np.where(
-            changed,
-            np.minimum(
-                self.blink_count + self.config.blink_increment, self.config.blink_max
-            ),
-            np.maximum(self.blink_count, self.config.blink_decrement)
-            - self.config.blink_decrement,
-        ).astype(np.uint8)
-        self.previous_foreground = foreground.copy()
-
-        return self.blink_count >= self.config.blink_threshold
-
-    def _generate_update(self, frame: GrayImage, background: np.ndarray) -> Update:
-        h, w = self.shape
-        ys, xs = np.indices(self.shape)
-
-        update = background & (
-            self.rng.integers(self.config.subsampling_factor, size=self.shape) == 0
-        )
-
-        dy, dx = self._choose_random_neighbor()
         ny, nx = ys + dy, xs + dx
 
-        valid = update & (ny >= 0) & (ny < h) & (nx >= 0) & (nx < w)
+        valid = selected & (ny >= 0) & (ny < h) & (nx >= 0) & (nx < w)
 
         return valid, ny, nx
 
-    def _apply_update(self, update: Update, frame: GrayImage):
-        if self.samples is None:
-            raise RuntimeError("Call initialize() first")
-        indices = self.rng.integers(self.config.nb_samples, size=self.shape)
-
+    def _apply_update(
+        self,
+        update: Update,
+        frame: GrayImage,
+    ) -> None:
         mask, ys, xs = update
-        # print(ys)
-        self.samples[indices[mask], ys[mask], xs[mask]] = frame[mask]
 
-    def _validate_frame(self, frame: GrayImage):
-        if self.samples is None:
-            raise RuntimeError("Call initialize() first")
+        self.background.update(
+            ys[mask],
+            xs[mask],
+            GrayImage(frame[mask]),
+            self.rng,
+        )
 
-        if frame.shape != self.shape:
-            raise ValueError("Frame shape changed")
+    def _choose_random_neighbor(
+        self,
+        shape: tuple[int, ...],
+    ):
+        return OFFSETS[self.rng.integers(len(OFFSETS), size=shape)].transpose(2, 0, 1)
 
-    def reset(self):
+    def reset(self) -> None:
+        self.background.reset()
         self.rng = np.random.default_rng(self.seed)
-        self.samples = None
-        self.shape: tuple = None  # pyright: ignore[reportAttributeAccessIssue]
-        self.blink_count = None
-        self.previous_foreground = None
-
-    @staticmethod
-    def process_video(
-        video: Iterable[BGRImage],
-        config: ViBeConfig | None = None,
-        seed: int | None = None,
-    ) -> Iterable[BGRImage]:
-        vibe = ViBe(config, seed=seed)
-
-        return process_video_helper(video, vibe)
-
-

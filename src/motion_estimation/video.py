@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import AsyncIterable, AsyncIterator, Generator, Iterable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -7,7 +8,13 @@ import cv2
 import numpy as np
 
 from motion_estimation.flow import GrayImage
-from motion_estimation.types import BGRImage, RGBImage, parse_NDArray, resize_image, to_async
+from motion_estimation.types import (
+    BGRImage,
+    RGBImage,
+    parse_NDArray,
+    resize_image,
+    to_async,
+)
 
 
 @contextmanager
@@ -47,6 +54,9 @@ def read_video(
 
 def read_video_from_jpeg_frames(
     folder_path: str | Path,
+    *,
+    start: int = 0,
+    stop: int | None = None,
 ) -> Iterable[BGRImage]:
     """Yield BGR frames from JPEG images in a folder."""
     paths = sorted(
@@ -55,7 +65,7 @@ def read_video_from_jpeg_frames(
         if path.suffix.lower() in {".jpg", ".jpeg"}
     )
 
-    for path in paths:
+    for path in paths[start:stop]:
         frame = cv2.imread(str(path), cv2.IMREAD_COLOR)
         if frame is None:
             raise RuntimeError(f"Cannot read image: {path}")
@@ -63,17 +73,42 @@ def read_video_from_jpeg_frames(
         yield BGRImage(parse_NDArray(frame, np.uint8))
 
 
-def show_video(frames: Iterable[BGRImage], *, fps: int = 30, title="Video"):
-    delay = round(1000 / fps)
-    try:
-        for frame in frames:
-            cv2.imshow(title, frame)
+from collections.abc import AsyncIterable, Iterable
+from time import perf_counter, sleep
 
-            if cv2.waitKey(delay) & 0xFF == ord("q"):
+import cv2
+
+
+def show_video(
+    frames: Iterable[BGRImage],
+    *,
+    fps: int | None = 30,
+    title: str = "Video",
+) -> None:
+    if fps is not None and fps <= 0:
+        raise ValueError("fps must be positive")
+
+    interval = 1 / fps if fps is not None else 0.0
+    previous = 0.0
+
+    try:
+        cv2.namedWindow(title, cv2.WINDOW_AUTOSIZE)
+
+        for frame in frames:
+            remaining = interval - (perf_counter() - previous)
+
+            if remaining > 0:
+                sleep(remaining)
+
+            cv2.imshow(title, frame)
+            previous = perf_counter()
+
+            if cv2.pollKey() & 0xFF == ord("q"):
                 break
 
             if cv2.getWindowProperty(title, cv2.WND_PROP_VISIBLE) < 1:
                 break
+
     except cv2.error:
         pass
     finally:
@@ -83,16 +118,28 @@ def show_video(frames: Iterable[BGRImage], *, fps: int = 30, title="Video"):
 async def show_video_async(
     frames: AsyncIterable[BGRImage],
     *,
-    fps: int = 30,
+    fps: int | None = 30,
     title: str = "Video",
 ) -> None:
-    delay = max(1, round(1000 / fps))
+    if fps is not None and fps <= 0:
+        raise ValueError("fps must be positive")
+
+    interval = 1 / fps if fps is not None else 0.0
+    previous = 0.0
 
     try:
-        async for frame in frames:
-            cv2.imshow(title, frame)
+        cv2.namedWindow(title, cv2.WINDOW_AUTOSIZE)
 
-            if cv2.waitKey(delay) & 0xFF == ord("q"):
+        async for frame in frames:
+            remaining = interval - (perf_counter() - previous)
+
+            if remaining > 0:
+                await asyncio.sleep(remaining)
+
+            cv2.imshow(title, frame)
+            previous = perf_counter()
+
+            if cv2.pollKey() & 0xFF == ord("q"):
                 break
 
             if cv2.getWindowProperty(title, cv2.WND_PROP_VISIBLE) < 1:
@@ -127,8 +174,8 @@ async def hstack_videos_async(
 
 def resize_video[T: BGRImage | RGBImage | GrayImage](
     video: Iterable[T],
-    width: int,
-    height: int,
+    width: int | None,
+    height: int | None,
     interpolation: int = cv2.INTER_AREA,
 ) -> Iterator[T]:
     return (resize_image(frame, width, height, interpolation) for frame in video)
@@ -136,8 +183,8 @@ def resize_video[T: BGRImage | RGBImage | GrayImage](
 
 async def resize_video_async[T: BGRImage | RGBImage | GrayImage](
     video: Iterable[T] | AsyncIterable[T],
-    width: int,
-    height: int,
+    width: int | None,
+    height: int | None,
     interpolation: int = cv2.INTER_AREA,
 ) -> AsyncIterator[T]:
     async for frame in to_async(video):

@@ -20,8 +20,6 @@ ARCHITECTURE rtl OF frame_differencing IS
 BEGIN
     PROCESS (ALL)
     BEGIN
-        o_difference <= (OTHERS => '0');
-
         IF i_valid = '1' THEN
             IF unsigned(i_new_pixel) >= unsigned(i_old_pixel) THEN
                 o_difference <= STD_LOGIC_VECTOR(
@@ -30,7 +28,10 @@ BEGIN
                 o_difference <= STD_LOGIC_VECTOR(
                     unsigned(i_old_pixel) - unsigned(i_new_pixel));
             END IF;
+        ELSE
+            o_difference <= (OTHERS => '0');
         END IF;
+
     END PROCESS;
 
 END ARCHITECTURE;

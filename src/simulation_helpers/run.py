@@ -13,9 +13,27 @@ def simulate(
     build_dir: str | Path = "build",
     simulator: str = "ghdl",
     extra_env: Mapping[str, str] | None = None,
+    profiling: bool = False,
 ) -> None:
     test_dir = Path(test_dir).resolve()
     build_dir = Path(build_dir).resolve()
+    BUILD_ARGS = {
+        "ghdl": ["--std=08", "-O2"],
+        "nvc": [],
+    }
+    TEST_ARGS = {
+        "ghdl": ["--std=08", "-O2", f"--workdir={build_dir}"],
+        "nvc": [],
+    }
+    ELAB_ARGS = {
+        "ghdl": [],
+        "nvc": [],
+    }
+
+    env = dict(extra_env or {})
+
+    if profiling:
+        env["COCOTB_ENABLE_PROFILING"] = "1"
 
     runner = get_runner(simulator)
 
@@ -23,7 +41,8 @@ def simulate(
         sources=[Path(source).resolve() for source in sources],
         hdl_toplevel=top_level,
         build_dir=build_dir,
-        build_args=["--std=08"],
+        build_args=BUILD_ARGS.get(simulator, []),
+        waves=False,
     )
 
     runner.test(
@@ -31,9 +50,8 @@ def simulate(
         hdl_toplevel=top_level,
         build_dir=build_dir,
         test_dir=test_dir,
-        test_args=[
-            "--std=08",
-            f"--workdir={build_dir}",
-        ],
-        extra_env=dict(extra_env or {}),
+        test_args=TEST_ARGS.get(simulator, []),
+        elab_args=ELAB_ARGS.get(simulator, []),
+        extra_env=env,
+        waves=False,
     )

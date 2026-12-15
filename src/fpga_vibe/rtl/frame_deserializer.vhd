@@ -37,6 +37,8 @@ BEGIN
         (NOT m_axis_tvalid OR m_axis_tready) AND i_aresetn;
 
     PROCESS (i_clk)
+        VARIABLE frame_data : STD_ULOGIC_VECTOR(
+        C_FRAME_SIZE * G_PIXEL_WIDTH - 1 DOWNTO 0);
     BEGIN
         IF rising_edge(i_clk) THEN
             IF i_aresetn = '0' THEN
@@ -49,12 +51,13 @@ BEGIN
                 END IF;
 
                 IF s_axis_tvalid = '1' AND s_axis_tready = '1' THEN
-                    m_axis_tdata(
+                    frame_data(
                     (pixel_index + 1) * G_PIXEL_WIDTH - 1
                     DOWNTO pixel_index * G_PIXEL_WIDTH
-                    ) <= s_axis_tdata;
+                    ) := s_axis_tdata;
 
                     IF pixel_index = C_FRAME_SIZE - 1 THEN
+                        m_axis_tdata <= frame_data;
                         pixel_index <= 0;
                         m_axis_tvalid <= '1';
                     ELSE

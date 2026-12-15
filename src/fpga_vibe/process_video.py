@@ -1,13 +1,13 @@
 from collections.abc import AsyncGenerator, AsyncIterator, Iterable
 from contextlib import aclosing
-from itertools import islice
-from pathlib import Path
 from typing import Protocol
 
+import cocotb
 import cv2
 import numpy as np
 from cocotb.handle import LogicArrayObject, LogicObject
 from cocotb.triggers import FallingEdge, RisingEdge
+from cocotb.types import LogicArray
 from numpy.typing import NDArray
 
 from motion_estimation.types import (
@@ -15,13 +15,6 @@ from motion_estimation.types import (
     BGRImage,
     GrayImage,
     gray2BGR,
-    parse_NDArray,
-    to_async,
-)
-from motion_estimation.video import (
-    hstack_videos_async,
-    read_video_from_jpeg_frames,
-    show_video_async,
 )
 
 
@@ -43,45 +36,77 @@ async def process_video(
     frames: Iterable[NDArray[np.uint8]],
 ) -> AsyncGenerator[NDArray[np.uint8], None]:
 
+    clk = dut.i_clk
+
+    s_data = dut.s_axis_gray8_tdata
+    s_valid = dut.s_axis_gray8_tvalid
+    s_ready = dut.s_axis_gray8_tready
+
+    m_data = dut.m_axis_gray8_tdata
+    m_valid = dut.m_axis_gray8_tvalid
+    m_ready = dut.m_axis_gray8_tready
+
+    async def send(frame: NDArray[np.uint8]) -> None:
+        data = LogicArray.from_bytes(
+            frame.tobytes(),
+            byteorder="little",
+        )
+
+        await FallingEdge(clk)
+
+        s_data.value = data
+        s_valid.value = 1
+
+        while True:
+            if s_ready.value != 1:
+                await RisingEdge(s_ready)
+
+            await RisingEdge(clk)
+
+            if s_ready.value == 1:
+                break
+
+        await FallingEdge(clk)
+        s_valid.value = 0
+
+    async def receive() -> bytes:
+        await FallingEdge(clk)
+
+        m_ready.value = 1
+
+        while True:
+            if m_valid.value != 1:
+                await RisingEdge(m_valid)
+
+            await RisingEdge(clk)
+
+            if m_valid.value == 1:
+                break
+
+        result = m_data.value.to_bytes(
+            byteorder="little",
+        )
+
+        await FallingEdge(clk)
+        m_ready.value = 0
+
+        return result
+
     for frame in frames:
         assert frame.dtype == np.uint8
-        assert len(dut.s_axis_gray8_tdata) == frame.size * 8
-        assert len(dut.m_axis_gray8_tdata) == frame.size * 8
+        assert len(s_data) == frame.size * 8
+        assert len(m_data) == frame.size * 8
 
-        await FallingEdge(dut.i_clk)
+        sender = cocotb.start_soon(send(frame))
+        receiver = cocotb.start_soon(receive())
 
-        dut.s_axis_gray8_tdata.value = int.from_bytes(frame.tobytes(), "little")
-        dut.s_axis_gray8_tvalid.value = 1
-        dut.m_axis_gray8_tready.value = 1
+        await sender
+        result = await receiver
 
-        sent = False
-        result = None
-
-        while not sent or result is None:
-            await RisingEdge(dut.i_clk)
-
-            if not sent and dut.s_axis_gray8_tready.value == 1:
-                sent = True
-
-            if result is None and dut.m_axis_gray8_tvalid.value == 1:
-                result = int(dut.m_axis_gray8_tdata.value)
-
-            await FallingEdge(dut.i_clk)
-
-            if sent:
-                dut.s_axis_gray8_tvalid.value = 0
-
-            if result is not None:
-                dut.m_axis_gray8_tready.value = 0
-
-        yield (
-            np.frombuffer(
-                result.to_bytes(frame.size, "little"),
-                dtype=np.uint8,
-            )
-            .reshape(frame.shape)
-            .copy()
-        )
+        yield np.frombuffer(
+            result,
+            dtype=np.uint8,
+        ).reshape(frame.shape)
 
 
 async def render(
@@ -98,20 +123,3 @@ async def render(
             index += 1
             print(f"Processed frame {index}", flush=True)
             yield gray2BGR(GrayImage(frame))
-
-
-# async def render(
-#     dut: AXIStreamVideoDUT,
-#     folder_path: str | Path,
-#     *,
-#     fps: int = 30,
-#     title: str = "Motion detection",
-# ) -> None:
-#     frames = map(BGR2gray, read_video_from_jpeg_frames(folder_path))
-
-#     async with aclosing(process_video(dut, frames)) as results:
-#         await show_video_async(
-#             (gray2BGR(GrayImage(frame)) async for frame in results),
-#             fps=fps,
-#             title=title,
-#         )

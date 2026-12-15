@@ -1,4 +1,3 @@
-
 LIBRARY ieee;
 USE ieee.std_logic_1164.ALL;
 USE ieee.numeric_std.ALL;
@@ -9,7 +8,8 @@ ENTITY frame_differencing_top IS
   GENERIC (
     G_PIXEL_WIDTH : POSITIVE := 8;
     G_LINE_WIDTH : POSITIVE := 5;
-    G_NUM_ROW : POSITIVE := 5
+    G_NUM_ROW : POSITIVE := 5;
+    G_THRESHOLD : NATURAL := 5
   );
   PORT (
     i_clk : IN STD_ULOGIC;
@@ -43,6 +43,8 @@ ARCHITECTURE rtl OF frame_differencing_top IS
 
   SIGNAL old_pixel, new_pixel, difference :
   STD_ULOGIC_VECTOR(G_PIXEL_WIDTH - 1 DOWNTO 0);
+
+  SIGNAL motion : STD_ULOGIC;
 
   SIGNAL response_user, response_last : STD_ULOGIC;
   SIGNAL response_has_previous, frame_initialized : STD_ULOGIC;
@@ -102,6 +104,18 @@ BEGIN
       o_difference => difference
     );
 
+  -- Threshold
+  u_threshold : ENTITY work.threshold
+    GENERIC MAP(
+      G_PIXEL_WIDTH => G_PIXEL_WIDTH,
+      G_THRESHOLD => G_THRESHOLD
+    )
+    PORT MAP(
+      i_valid => buffer_valid AND response_has_previous,
+      i_difference => difference,
+      o_motion => motion
+    );
+
   -- Metadata, frame initialization and output register
   PROCESS (i_clk)
   BEGIN
@@ -132,7 +146,7 @@ BEGIN
           m_axis_gray8_tvalid <= buffer_valid;
 
           IF buffer_valid = '1' THEN
-            m_axis_gray8_tdata <= difference
+            m_axis_gray8_tdata <= (OTHERS => motion)
               WHEN response_has_previous = '1'
               ELSE
               (OTHERS => '0');

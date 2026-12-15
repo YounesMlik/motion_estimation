@@ -11,6 +11,7 @@ BGRImage = NewType("BGRImage", NDArray[np.uint8])
 RGBImage = NewType("RGBImage", NDArray[np.uint8])
 GrayImage = NewType("GrayImage", NDArray[np.uint8])
 Flow = NewType("Flow", NDArray[np.float32])
+Mask = NDArray[np.bool_]
 
 
 @dataclass(slots=True)
@@ -107,6 +108,14 @@ def gray2BGR(image: GrayImage) -> BGRImage:
     return BGRImage(parse_NDArray(cv2.cvtColor(image, cv2.COLOR_GRAY2BGR), np.uint8))
 
 
+def mask2gray(mask: Mask) -> GrayImage:
+    return GrayImage(mask.astype(np.uint8) * np.uint8(255))
+
+
+def gray2mask(image: GrayImage) -> Mask:
+    return image.astype(np.bool_)
+
+
 async def to_async[T](
     items: Iterable[T] | AsyncIterable[T],
 ) -> AsyncIterator[T]:
@@ -120,15 +129,19 @@ async def to_async[T](
 
 def resize_image[T: BGRImage | RGBImage | GrayImage](
     image: T,
-    width: int,
-    height: int,
+    width: int | None,
+    height: int | None,
     interpolation: int = cv2.INTER_AREA,
 ) -> T:
+    h, w = image.shape[:2]
     return cast(
         T,
         cv2.resize(
             image,
-            (width, height),
+            (
+                width if width is not None else w,
+                height if height is not None else h,
+            ),
             interpolation=interpolation,
         ),
     )

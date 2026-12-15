@@ -6,8 +6,9 @@ USE ieee.numeric_std.ALL;
 ENTITY frame_differencing_wrapper IS
   GENERIC (
     G_PIXEL_WIDTH : POSITIVE := 8;
-    G_LINE_WIDTH : POSITIVE := 50;
-    G_NUM_ROW : POSITIVE := 50
+    G_LINE_WIDTH : POSITIVE := 100;
+    G_NUM_ROW : POSITIVE := 100;
+    G_THRESHOLD : NATURAL := 10
   );
   PORT (
     i_clk : IN STD_ULOGIC;
@@ -60,7 +61,8 @@ BEGIN
     GENERIC MAP(
       G_PIXEL_WIDTH => G_PIXEL_WIDTH,
       G_LINE_WIDTH => G_LINE_WIDTH,
-      G_NUM_ROW => G_NUM_ROW
+      G_NUM_ROW => G_NUM_ROW,
+      G_THRESHOLD => G_THRESHOLD
     )
     PORT MAP(
       i_clk => i_clk,
