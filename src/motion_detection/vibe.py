@@ -9,13 +9,10 @@ from scipy import ndimage
 from motion_detection.utils import BackgroundRepresentation, Indices
 from motion_estimation.types import BGRImage, GrayImage, Mask
 
-type Image = NDArray[np.uint8]
-type Samples = NDArray[np.uint8]  # (N, H, W)
-
 type Update = tuple[
-    np.ndarray,  # mask
-    np.ndarray,  # destination rows
-    np.ndarray,  # destination columns
+    Mask,  # mask
+    Indices,  # destination rows
+    Indices,  # destination columns
 ]
 
 OFFSETS = np.array(
