@@ -1,7 +1,5 @@
-from collections.abc import Iterable
-from dataclasses import dataclass
 import math
-from typing import Literal
+from dataclasses import dataclass
 
 import numpy as np
 from numpy.typing import NDArray
@@ -33,11 +31,11 @@ class SampleBackground:
     ):
         self.config = config or SampleBackgroundConfig()
         self.samples: NDArray[np.uint8] | None = None
+        self.sample_index = 0
 
     def initialize(
         self,
         frame: GrayImage,
-        rng: np.random.Generator,
     ) -> None:
         h, w = frame.shape
 
@@ -46,8 +44,8 @@ class SampleBackground:
             dtype=np.uint8,
         )
 
-        for i in range(self.config.nb_samples):
-            self.samples[i] = frame
+        self.samples[:] = frame
+        self.sample_index = 0
 
     def classify(self, frame: GrayImage) -> Mask:
         samples = self._get_samples()
@@ -66,16 +64,12 @@ class SampleBackground:
         ys: Indices,
         xs: Indices,
         values: GrayImage,
-        rng: np.random.Generator,
     ) -> None:
         samples = self._get_samples()
 
-        indices = rng.integers(
-            self.config.nb_samples,
-            size=values.shape,
-        )
+        samples[self.sample_index, ys, xs] = values
 
-        samples[indices, ys, xs] = values
+        self.sample_index = (self.sample_index + 1) % self.config.nb_samples
 
     def _get_samples(self) -> NDArray[np.uint8]:
         if self.samples is None:
@@ -85,6 +79,7 @@ class SampleBackground:
 
     def reset(self) -> None:
         self.samples = None
+        self.sample_index = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -105,13 +100,13 @@ class ExponentialBackground:
         config: ExponentialBackgroundConfig | None = None,
     ):
         self.config = config or ExponentialBackgroundConfig()
+        self.shift = round(-math.log2(self.config.alpha))
 
         self.average: NDArray[np.int16] | None = None
 
     def initialize(
         self,
         frame: GrayImage,
-        rng: np.random.Generator,
     ) -> None:
         self.average = frame.astype(np.int16)
 
@@ -120,25 +115,26 @@ class ExponentialBackground:
 
         diff = np.abs(frame - average)
 
-        return diff >= self.config.radius
+        return Mask(diff >= self.config.radius)
 
     def update(
         self,
         ys: Indices,
         xs: Indices,
         values: GrayImage,
-        rng: np.random.Generator,
     ) -> None:
         average = self._get_average()
 
         previous = average[ys, xs]
 
-        delta = (values - previous).astype(np.int16)
+        delta = np.maximum(values, previous) - np.minimum(values, previous)
+        delta >>= self.shift
 
-        # average[ys, xs] += (self.config.alpha * delta).astype(np.int16)
-
-        shift = round(-math.log2(self.config.alpha))
-        average[ys, xs] += (delta >> shift).astype(np.int16)
+        average[ys, xs] = np.where(
+            values >= previous,
+            previous + delta,
+            previous - delta,
+        ).astype(np.uint8)
 
     def _get_average(self) -> NDArray[np.int16]:
         if self.average is None:
@@ -167,20 +163,19 @@ class SimpleBackground:
         self.config = config or SimpleBackgroundConfig()
         self.sample: GrayImage | None = None
 
-    def initialize(self, frame: GrayImage, rng: np.random.Generator) -> None:
+    def initialize(self, frame: GrayImage) -> None:
         self.sample = frame.copy()
 
     def classify(self, frame: GrayImage) -> Mask:
         sample = self._get_sample()
         diff = np.maximum(sample, frame) - np.minimum(sample, frame)
-        return diff >= self.config.radius
+        return Mask(diff >= self.config.radius)
 
     def update(
         self,
         ys: Indices,
         xs: Indices,
         values: GrayImage,
-        rng: np.random.Generator,
     ) -> None:
         sample = self._get_sample()
 
@@ -194,3 +189,7 @@ class SimpleBackground:
 
     def reset(self) -> None:
         self.sample = None
+
+
+def unsigned_delta(a: NDArray, b: NDArray) -> NDArray:
+    return np.maximum(a, b) - np.minimum(a, b)

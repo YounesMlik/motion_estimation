@@ -11,7 +11,7 @@ BGRImage = NewType("BGRImage", NDArray[np.uint8])
 RGBImage = NewType("RGBImage", NDArray[np.uint8])
 GrayImage = NewType("GrayImage", NDArray[np.uint8])
 Flow = NewType("Flow", NDArray[np.float32])
-Mask = NDArray[np.bool_]
+Mask = NewType("Mask", NDArray[np.bool_])
 
 
 @dataclass(slots=True)
@@ -113,7 +113,7 @@ def mask2gray(mask: Mask) -> GrayImage:
 
 
 def gray2mask(image: GrayImage) -> Mask:
-    return image.astype(np.bool_)
+    return Mask(image.astype(np.bool_))
 
 
 async def to_async[T](

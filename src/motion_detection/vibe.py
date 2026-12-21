@@ -1,6 +1,4 @@
-from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Literal
 
 import numpy as np
 from numpy.typing import NDArray
@@ -49,11 +47,12 @@ class ViBeModel[T: BackgroundRepresentation]:
     ):
         self.background = background
         self.config = config or ViBeConfig()
-        self.seed = seed
-        self.rng = np.random.default_rng(seed)
+
+        self.step = 0
 
     def initialize(self, frame: GrayImage) -> None:
-        self.background.initialize(frame, self.rng)
+        self.background.initialize(frame)
+        self.step = 0
 
     def classify(self, frame: GrayImage) -> Mask:
         return self.background.classify(frame)
@@ -66,6 +65,8 @@ class ViBeModel[T: BackgroundRepresentation]:
         update = self._generate_update(~foreground)
         self._apply_update(update, frame)
 
+        self.step = (self.step + 1) % (self.config.subsampling_factor * len(OFFSETS))
+
     def _generate_update(
         self,
         background: Mask,
@@ -73,19 +74,16 @@ class ViBeModel[T: BackgroundRepresentation]:
         h, w = background.shape
         ys, xs = np.indices(background.shape)
 
-        selected = background & (
-            self.rng.integers(
-                self.config.subsampling_factor,
-                size=background.shape,
-            )
-            == 0
-        )
+        factor = self.config.subsampling_factor
+        phase = self.step % factor
 
-        dy, dx = self._choose_random_neighbor(background.shape)
+        selected = background & grid_sampler(background.shape, factor, phase)
+
+        dy, dx = self._choose_neighbor()
 
         ny, nx = ys + dy, xs + dx
 
-        valid = selected & (ny >= 0) & (ny < h) & (nx >= 0) & (nx < w)
+        valid = selected & ((ny >= 0) & (ny < h) & (nx >= 0) & (nx < w))
 
         return valid, ny, nx
 
@@ -100,15 +98,31 @@ class ViBeModel[T: BackgroundRepresentation]:
             ys[mask],
             xs[mask],
             GrayImage(frame[mask]),
-            self.rng,
         )
 
-    def _choose_random_neighbor(
-        self,
-        shape: tuple[int, ...],
-    ):
-        return OFFSETS[self.rng.integers(len(OFFSETS), size=shape)].transpose(2, 0, 1)
+    def _choose_neighbor(self):
+        index = (self.step // self.config.subsampling_factor) % len(OFFSETS)
+
+        return OFFSETS[index]
 
     def reset(self) -> None:
         self.background.reset()
-        self.rng = np.random.default_rng(self.seed)
+        self.step = 0
+
+
+def grid_sampler(
+    shape: tuple[int, int],
+    factor: int,
+    phase: int,
+) -> Mask:
+    if factor < 1 or factor & (factor - 1):
+        raise ValueError("factor must be a power of two")
+
+    ys, xs = np.ogrid[: shape[0], : shape[1]]
+    indices = np.zeros(shape, dtype=np.intp)
+
+    for i in range(factor.bit_length() - 1):
+        coordinates = xs if i % 2 == 0 else ys
+        indices |= ((coordinates >> (i // 2)) & 1) << i
+
+    return Mask(indices == phase)

@@ -96,7 +96,6 @@ class BackgroundRepresentation(Protocol):
     def initialize(
         self,
         frame: GrayImage,
-        rng: np.random.Generator,
     ) -> None: ...
 
     def classify(
@@ -109,7 +108,6 @@ class BackgroundRepresentation(Protocol):
         ys: Indices,
         xs: Indices,
         values: GrayImage,
-        rng: np.random.Generator,
     ) -> None: ...
 
     def reset(self) -> None: ...
