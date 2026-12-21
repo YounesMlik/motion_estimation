@@ -35,26 +35,26 @@ async def test_motion_detection(dut: AXIStreamVideoDUT):
     
     # await ClockCycles(dut.i_clk, 100_000)
 
-    await Timer(1_000_000, unit="ns")
+    # await Timer(1_000_000, unit="ns")
 
     # for _ in range(100_000):
     #     await RisingEdge(dut.i_clk)
 
 
-    # video = read_video_from_jpeg_frames("../../../data/sofa/input")
-    # # video = read_video("../../../data/Sintel_360_10s_1MB.mp4")
+    video = read_video_from_jpeg_frames("../../../data/sofa/input")
+    # video = read_video("../../../data/Sintel_360_10s_1MB.mp4")
     # video = islice(video, 100, None)
-    # video = resize_video(video, 100, 100)
+    video = resize_video(video, 100, 100)
 
-    # await show_video_async(
-    #     resize_video_async(
-    #         hstack_videos_async(
-    #             to_async(video),
-    #             render(dut, video),
-    #         ),
-    #         800,
-    #         400,
-    #     ),
-    #     fps=None,
-    #     title="FPGA Motion Detection",
-    # )
+    await show_video_async(
+        resize_video_async(
+            hstack_videos_async(
+                to_async(video),
+                render(dut, video),
+            ),
+            800,
+            400,
+        ),
+        fps=None,
+        title="FPGA Motion Detection",
+    )

@@ -8,7 +8,8 @@ ENTITY frame_differencing_wrapper IS
     G_PIXEL_WIDTH : POSITIVE := 8;
     G_LINE_WIDTH : POSITIVE := 100;
     G_NUM_ROW : POSITIVE := 100;
-    G_THRESHOLD : NATURAL := 10
+    G_RADIUS : POSITIVE := 50;
+    G_SUBSAMPLING_FACTOR : POSITIVE := 32
   );
   PORT (
     i_clk : IN STD_ULOGIC;
@@ -57,12 +58,13 @@ BEGIN
       m_axis_tlast => tx_last
     );
 
-  u_algorithm : ENTITY work.frame_differencing_top
+  u_algorithm : ENTITY work.vibe_top
     GENERIC MAP(
       G_PIXEL_WIDTH => G_PIXEL_WIDTH,
       G_LINE_WIDTH => G_LINE_WIDTH,
       G_NUM_ROW => G_NUM_ROW,
-      G_THRESHOLD => G_THRESHOLD
+      G_RADIUS => G_RADIUS,
+      G_SUBSAMPLING_FACTOR => G_SUBSAMPLING_FACTOR
     )
     PORT MAP(
       i_clk => i_clk,
